@@ -116,6 +116,11 @@
                          data-category="{{ $product->category_id }}"
                          data-name="{{ strtolower($product->name) }}">
                         <div>
+                            @if($product->image)
+                                <div class="w-full h-32 rounded-xl overflow-hidden mb-2 bg-stone-100">
+                                    <img src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                </div>
+                            @endif
                             <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60">{{ $product->category->name ?? 'Menu' }}</span>
                             <h3 class="font-bold text-stone-900 text-sm mt-1.5 leading-snug group-hover:text-amber-900 transition">{{ $product->name }}</h3>
                         <div class="text-sm font-mono font-bold num-tabular text-stone-800 mt-1">

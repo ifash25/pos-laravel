@@ -207,7 +207,13 @@ class OwnerBackofficeController extends Controller
             'base_price' => ['required', 'numeric', 'min:0'],
             'takeaway_price' => ['nullable', 'numeric', 'min:0'],
             'hpp' => ['nullable', 'numeric', 'min:0'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
         ]);
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $request->file('image')->store('products', 'public');
+        }
 
         Product::create([
             'category_id' => $data['category_id'],
@@ -216,6 +222,7 @@ class OwnerBackofficeController extends Controller
             'base_price' => $data['base_price'],
             'takeaway_price' => $data['takeaway_price'] ?? null,
             'hpp' => $data['hpp'] ?? 0,
+            'image' => $imagePath,
             'is_available' => true,
             'is_sold_out' => false,
         ]);

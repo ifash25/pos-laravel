@@ -63,7 +63,7 @@
         <div class="xl:col-span-4 bg-white rounded-3xl border border-stone-200/80 p-4 sm:p-5 shadow-xs">
             <h2 class="font-extrabold text-base text-stone-900 tracking-tight mb-1">Tambah Menu Baru</h2>
             <p class="text-xs text-stone-500 mb-3">Tambahkan item menu baru ke katalog POS.</p>
-            <form method="POST" action="{{ route('owner.products.store') }}" class="space-y-3 text-sm">
+            <form method="POST" action="{{ route('owner.products.store') }}" enctype="multipart/form-data" class="space-y-3 text-sm">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-stone-700 mb-1">Kategori</label>
@@ -94,6 +94,12 @@
                     <label class="block text-xs font-semibold text-stone-700 mb-1">HPP Awal (Opsional)</label>
                     <input type="number" name="hpp" min="0" step="100" value="0"
                         class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 font-mono num-tabular focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">Foto Menu (Opsional)</label>
+                    <input type="file" name="image" accept="image/jpeg,image/png,image/webp"
+                        class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200 transition">
+                    <p class="text-[11px] text-stone-500 mt-1">Maks 2MB. Format: JPG, PNG, WEBP.</p>
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-2xl bg-amber-800 hover:bg-amber-900 text-white font-bold shadow-xs transition">
                     Simpan Menu
