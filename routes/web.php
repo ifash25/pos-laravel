@@ -9,16 +9,16 @@ use App\Http\Controllers\SuperadminController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    if (! auth()->check()) {
-        return redirect()->route('login');
+    if (auth()->check()) {
+        return match (auth()->user()->role) {
+            'superadmin' => redirect()->route('superadmin.dashboard'),
+            'barista' => redirect()->route('kds.index'),
+            default => redirect()->route('pos.index'),
+        };
     }
 
-    return match (auth()->user()->role) {
-        'superadmin' => redirect()->route('superadmin.dashboard'),
-        'barista' => redirect()->route('kds.index'),
-        default => redirect()->route('pos.index'),
-    };
-});
+    return view('landing');
+})->name('landing');
 
 // Panel Superadmin SaaS (Domain Utama tanpa Tenant)
 Route::middleware(['auth', 'role:superadmin'])->prefix('superadmin')->name('superadmin.')->group(function () {
