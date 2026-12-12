@@ -22,14 +22,19 @@ class SuperadminController extends Controller
             ->latest()
             ->get();
 
+        $plans = SubscriptionPlan::query()
+            ->orderBy('price')
+            ->get();
+
         $stats = [
             'total_tenants' => $tenants->count(),
             'active_tenants' => $tenants->where('is_active', true)->count(),
             'advance_tenants' => $tenants->filter(fn (Tenant $t) => $t->plan?->code === 'ADVANCE')->count(),
+            'pro_tenants' => $tenants->filter(fn (Tenant $t) => $t->plan?->code === 'PRO')->count(),
             'basic_tenants' => $tenants->filter(fn (Tenant $t) => $t->plan?->code === 'BASIC')->count(),
         ];
 
-        return view('superadmin.dashboard', compact('tenants', 'stats'));
+        return view('superadmin.dashboard', compact('tenants', 'plans', 'stats'));
     }
 
     public function storeTenant(Request $request): RedirectResponse
@@ -37,7 +42,7 @@ class SuperadminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'subdomain' => ['required', 'alpha_dash', 'max:50', 'unique:tenants,slug'],
-            'plan' => ['required', 'in:BASIC,ADVANCE'],
+            'plan' => ['required', 'in:BASIC,PRO,ADVANCE'],
             'duration_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'owner_name' => ['required', 'string', 'max:120'],
             'owner_email' => ['required', 'email', 'unique:users,email'],
@@ -76,7 +81,7 @@ class SuperadminController extends Controller
     public function updateSubscription(Request $request, Tenant $tenant): RedirectResponse
     {
         $data = $request->validate([
-            'plan' => ['required', 'in:BASIC,ADVANCE'],
+            'plan' => ['required', 'in:BASIC,PRO,ADVANCE'],
             'extend_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'is_active' => ['required', 'boolean'],
         ]);
@@ -97,5 +102,22 @@ class SuperadminController extends Controller
         ]);
 
         return back()->with('success', "Langganan {$tenant->name} berhasil diperbarui.");
+    }
+
+    public function updatePlanPrice(Request $request, SubscriptionPlan $plan): RedirectResponse
+    {
+        $data = $request->validate([
+            'price' => ['required', 'numeric', 'min:0', 'max:999999999.99'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $payload = ['price' => $data['price']];
+        if ($request->has('is_active')) {
+            $payload['is_active'] = (bool) $data['is_active'];
+        }
+
+        $plan->update($payload);
+
+        return back()->with('success', "Harga paket {$plan->code} berhasil diperbarui.");
     }
 }

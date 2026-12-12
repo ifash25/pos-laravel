@@ -197,7 +197,7 @@
                         <p class="text-xs text-stone-500 mt-1">Fokus pada kecepatan transaksi kasir, rekonsiliasi shift, dan cetak struk termal harian.</p>
                     </div>
                     <div class="bg-stone-50 rounded-2xl p-4 border border-stone-200/70">
-                        <div class="text-2xl font-mono font-extrabold num-tabular text-stone-900">Rp 149.000 <span class="text-xs font-sans font-semibold text-stone-500">/ bulan</span></div>
+                        <div class="text-2xl font-mono font-extrabold num-tabular text-stone-900">Rp {{ number_format((float) ($plans['BASIC']->price ?? 149000), 0, ',', '.') }} <span class="text-xs font-sans font-semibold text-stone-500">/ bulan</span></div>
                         <div class="text-[11px] text-stone-500 mt-1">1 Outlet &bull; Kasir POS &amp; Backoffice Dasar</div>
                     </div>
                     <ul class="space-y-2.5 text-xs sm:text-sm text-stone-700 pt-1">
@@ -226,7 +226,7 @@
                         <p class="text-xs text-stone-500 mt-1">Kontrol penuh biaya bahan baku (HPP), margin keuntungan, dan stok inventaris secara otomatis.</p>
                     </div>
                     <div class="bg-amber-50/70 rounded-2xl p-4 border border-amber-200/80">
-                        <div class="text-2xl font-mono font-extrabold num-tabular text-stone-950">Rp 279.000 <span class="text-xs font-sans font-semibold text-stone-600">/ bulan</span></div>
+                        <div class="text-2xl font-mono font-extrabold num-tabular text-stone-950">Rp {{ number_format((float) ($plans['PRO']->price ?? 279000), 0, ',', '.') }} <span class="text-xs font-sans font-semibold text-stone-600">/ bulan</span></div>
                         <div class="text-[11px] text-amber-900 font-medium mt-1">Semua fitur BASIC + Resep HPP &amp; Manajemen Stok</div>
                     </div>
                     <ul class="space-y-2.5 text-xs sm:text-sm text-stone-700 pt-1">
@@ -255,7 +255,7 @@
                         <p class="text-xs text-stone-300 mt-1">Solusi lengkap dengan Layar KDS Barista/Kitchen serta pemesanan mandiri pelanggan lewat QR Code meja.</p>
                     </div>
                     <div class="bg-white/5 rounded-2xl p-4 border border-white/10">
-                        <div class="text-2xl font-mono font-extrabold num-tabular text-amber-300">Rp 449.000 <span class="text-xs font-sans font-semibold text-stone-400">/ bulan</span></div>
+                        <div class="text-2xl font-mono font-extrabold num-tabular text-amber-300">Rp {{ number_format((float) ($plans['ADVANCE']->price ?? 449000), 0, ',', '.') }} <span class="text-xs font-sans font-semibold text-stone-400">/ bulan</span></div>
                         <div class="text-[11px] text-emerald-300 font-medium mt-1">Semua fitur PRO + Layar KDS &amp; Self-Order QR</div>
                     </div>
                     <ul class="space-y-2.5 text-xs sm:text-sm text-stone-200 pt-1">
@@ -362,9 +362,9 @@
                 <div class="text-sm">
                     <label class="block text-xs font-semibold text-stone-600 mb-1">Paket Layanan Dipilih</label>
                     <select id="leadPackage" class="w-full rounded-xl border border-stone-300 bg-stone-50/60 px-3.5 py-2.5 font-bold text-stone-900 focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
-                        <option value="BASIC">BASIC &mdash; Rp 149.000 / bulan (Kasir POS &amp; Struk 58/80mm)</option>
-                        <option value="PRO" selected>PRO &mdash; Rp 279.000 / bulan (+ Resep HPP &amp; Stok Inventaris)</option>
-                        <option value="ADVANCE">ADVANCE &mdash; Rp 449.000 / bulan (+ Layar KDS &amp; Self-Order QR)</option>
+                        <option value="BASIC">BASIC &mdash; Rp {{ number_format((float) ($plans['BASIC']->price ?? 149000), 0, ',', '.') }} / bulan (Kasir POS &amp; Struk 58/80mm)</option>
+                        <option value="PRO" selected>PRO &mdash; Rp {{ number_format((float) ($plans['PRO']->price ?? 279000), 0, ',', '.') }} / bulan (+ Resep HPP &amp; Stok Inventaris)</option>
+                        <option value="ADVANCE">ADVANCE &mdash; Rp {{ number_format((float) ($plans['ADVANCE']->price ?? 449000), 0, ',', '.') }} / bulan (+ Layar KDS &amp; Self-Order QR)</option>
                     </select>
                 </div>
                 <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition">

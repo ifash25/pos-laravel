@@ -6,6 +6,8 @@ use App\Http\Controllers\OwnerBackofficeController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\QrOrderController;
 use App\Http\Controllers\SuperadminController;
+use App\Models\SubscriptionPlan;
+use App\Support\TenantContext;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -17,14 +19,27 @@ Route::get('/', function () {
         };
     }
 
-    return view('landing');
+    $plans = SubscriptionPlan::query()
+        ->where('is_active', true)
+        ->orderBy('price')
+        ->get()
+        ->keyBy('code');
+
+    return view('landing', compact('plans'));
 })->name('landing');
+
+Route::get('/langganan-berakhir', function (TenantContext $tenantContext) {
+    $tenant = $tenantContext->tenant();
+
+    return view('subscription.expired', compact('tenant'));
+})->name('subscription.expired');
 
 // Panel Superadmin SaaS (Domain Utama tanpa Tenant)
 Route::middleware(['auth', 'role:superadmin'])->prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/', [SuperadminController::class, 'dashboard'])->name('dashboard');
     Route::post('/tenants', [SuperadminController::class, 'storeTenant'])->name('tenants.store');
     Route::patch('/tenants/{tenant}/subscription', [SuperadminController::class, 'updateSubscription'])->name('tenants.subscription');
+    Route::patch('/plans/{plan}/price', [SuperadminController::class, 'updatePlanPrice'])->name('plans.price');
 });
 
 // Autentikasi & Operasional Tenant Kafe

@@ -17,8 +17,41 @@
             <div class="text-2xl font-bold text-amber-800 mt-1">{{ $stats['advance_tenants'] }}</div>
         </div>
         <div class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
-            <div class="text-xs font-medium text-stone-500">Paket BASIC</div>
-            <div class="text-2xl font-bold text-stone-700 mt-1">{{ $stats['basic_tenants'] }}</div>
+            <div class="text-xs font-medium text-stone-500">Paket PRO &amp; BASIC</div>
+            <div class="text-2xl font-bold text-stone-700 mt-1">{{ $stats['pro_tenants'] }} <span class="text-sm font-normal text-stone-400">/</span> {{ $stats['basic_tenants'] }}</div>
+        </div>
+    </div>
+
+    <!-- Manajemen Harga Paket (BASIC, PRO, ADVANCE) -->
+    <div class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+                <h2 class="font-bold text-base text-stone-900">Manajemen Harga Paket Langganan</h2>
+                <p class="text-xs text-stone-500">Atur tarif paket BASIC, PRO, dan ADVANCE yang tampil di halaman penawaran.</p>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            @foreach($plans as $plan)
+                <form method="POST" action="{{ route('superadmin.plans.price', $plan) }}" class="rounded-xl border border-stone-200 p-4 space-y-3 bg-stone-50/50">
+                    @csrf
+                    @method('PATCH')
+                    <div class="flex items-center justify-between">
+                        <span class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">{{ $plan->code }}</span>
+                        <span class="text-xs text-stone-500">{{ $plan->duration_days }} hari</span>
+                    </div>
+                    <div>
+                        <div class="font-bold text-sm text-stone-900">{{ $plan->name }}</div>
+                        <div class="text-xs text-stone-500">Harga saat ini: Rp {{ number_format((float) $plan->price, 0, ',', '.') }}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="number" name="price" step="0.01" min="0" value="{{ (float) $plan->price }}" required
+                            class="w-full rounded-xl border border-stone-300 bg-white px-3 py-1.5 text-sm font-mono">
+                        <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-amber-800 hover:bg-amber-900 text-white text-xs font-semibold shrink-0">
+                            Update Harga
+                        </button>
+                    </div>
+                </form>
+            @endforeach
         </div>
     </div>
 
@@ -43,6 +76,7 @@
                         <label class="block text-xs font-medium text-stone-600 mb-1">Paket Langganan</label>
                         <select name="plan" class="w-full rounded-xl border border-stone-300 px-3 py-2">
                             <option value="BASIC">BASIC</option>
+                            <option value="PRO">PRO</option>
                             <option value="ADVANCE" selected>ADVANCE</option>
                         </select>
                     </div>
@@ -118,6 +152,7 @@
                                         @method('PATCH')
                                         <select name="plan" class="rounded-lg border border-stone-300 px-2 py-1 text-xs">
                                             <option value="BASIC" {{ ($item->plan?->code ?? 'BASIC') === 'BASIC' ? 'selected' : '' }}>BASIC</option>
+                                            <option value="PRO" {{ ($item->plan?->code ?? '') === 'PRO' ? 'selected' : '' }}>PRO</option>
                                             <option value="ADVANCE" {{ ($item->plan?->code ?? '') === 'ADVANCE' ? 'selected' : '' }}>ADVANCE</option>
                                         </select>
                                         <input type="number" name="extend_days" min="0" placeholder="+Hari"
