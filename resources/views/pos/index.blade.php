@@ -118,9 +118,12 @@
                         <div>
                             <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/60">{{ $product->category->name ?? 'Menu' }}</span>
                             <h3 class="font-bold text-stone-900 text-sm mt-1.5 leading-snug group-hover:text-amber-900 transition">{{ $product->name }}</h3>
-                            <div class="text-sm font-mono font-bold num-tabular text-stone-800 mt-1">
-                                Rp {{ number_format($product->base_price, 0, ',', '.') }}
-                            </div>
+                        <div class="text-sm font-mono font-bold num-tabular text-stone-800 mt-1">
+                            Rp {{ number_format($product->base_price, 0, ',', '.') }}
+                            @if($product->takeaway_price && (float) $product->takeaway_price !== (float) $product->base_price)
+                                <span class="block text-[11px] font-sans font-medium text-amber-700">Takeaway: Rp {{ number_format($product->takeaway_price, 0, ',', '.') }}</span>
+                            @endif
+                        </div>
                         </div>
 
                         <div class="mt-3 space-y-1.5">
@@ -500,8 +503,14 @@
 
         function updateChangePreview() {
             const paid = parseFloat(document.getElementById('paidAmount').value || 0);
-            const diff = Math.max(0, paid - currentTotal);
-            document.getElementById('changePreviewText').textContent = formatRp(diff);
+            const el = document.getElementById('changePreviewText');
+            if (paid < currentTotal && paid > 0) {
+                el.className = 'font-mono num-tabular text-red-600';
+                el.textContent = 'Kurang ' + formatRp(currentTotal - paid);
+                return;
+            }
+            el.className = 'font-mono num-tabular text-emerald-700';
+            el.textContent = formatRp(Math.max(0, paid - currentTotal));
         }
 
         function setExactCash() {
@@ -564,11 +573,11 @@
                 '</div>';
             }).join('');
 
-            const taxAndService = subtotal * ((TAX_RATE + SERVICE_RATE) / 100);
-            const total = Math.round(subtotal + taxAndService);
+            const taxAmount = Math.round(subtotal * ((TAX_RATE + SERVICE_RATE) / 100));
+            const total = Math.round(subtotal + taxAmount);
             currentTotal = total;
             document.getElementById('subtotalText').textContent = formatRp(subtotal);
-            document.getElementById('taxText').textContent = formatRp(taxAndService);
+            document.getElementById('taxText').textContent = formatRp(taxAmount);
             document.getElementById('totalText').textContent = formatRp(total);
             document.getElementById('paidAmount').value = total;
             updateChangePreview();

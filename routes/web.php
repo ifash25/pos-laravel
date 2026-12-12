@@ -76,6 +76,9 @@ Route::middleware('tenant')->group(function () {
             Route::get('/', [OwnerBackofficeController::class, 'dashboard'])->name('dashboard');
             Route::post('/products', [OwnerBackofficeController::class, 'storeProduct'])->name('products.store');
             Route::put('/products/{product}/recipes', [OwnerBackofficeController::class, 'syncRecipe'])->name('products.recipes');
+            Route::post('/hpp/recalculate', [OwnerBackofficeController::class, 'recalculateHpp'])->name('hpp.recalculate');
+            Route::post('/ingredients', [OwnerBackofficeController::class, 'storeIngredient'])->name('ingredients.store');
+            Route::patch('/ingredients/{ingredient}', [OwnerBackofficeController::class, 'updateIngredient'])->name('ingredients.update');
             Route::post('/ingredients/{ingredient}/stock', [OwnerBackofficeController::class, 'adjustStock'])->name('ingredients.stock');
             Route::post('/tables/{table}/qr-regenerate', [OwnerBackofficeController::class, 'regenerateTableQr'])
                 ->middleware('feature:qr_order')

@@ -152,6 +152,118 @@ class OwnerBackofficeController extends Controller
         return back()->with('success', "Stok {$ingredient->name} berhasil diperbarui.");
     }
 
+    public function storeIngredient(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'unit' => ['required', 'string', 'max:30'],
+            'stock_qty' => ['required', 'numeric', 'min:0'],
+            'min_stock' => ['required', 'numeric', 'min:0'],
+            'cost_per_unit' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        DB::transaction(function () use ($data, $request) {
+            $ingredient = Ingredient::create([
+                'name' => $data['name'],
+                'unit' => $data['unit'],
+                'stock_qty' => $data['stock_qty'],
+                'min_stock' => $data['min_stock'],
+                'cost_per_unit' => $data['cost_per_unit'],
+            ]);
+
+            if ((float) $data['stock_qty'] > 0) {
+                StockMovement::create([
+                    'ingredient_id' => $ingredient->id,
+                    'user_id' => $request->user()->id,
+                    'type' => 'in',
+                    'qty' => (float) $data['stock_qty'],
+                    'note' => 'Stok awal bahan baku baru',
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Bahan baku baru berhasil ditambahkan.');
+    }
+
+    public function updateIngredient(Request $request, Ingredient $ingredient): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'unit' => ['required', 'string', 'max:30'],
+            'min_stock' => ['required', 'numeric', 'min:0'],
+            'cost_per_unit' => ['required', 'numeric', 'min:0'],
+            'recalculate_hpp' => ['nullable', 'boolean'],
+        ]);
+
+        DB::transaction(function () use ($data, $ingredient, $request) {
+            $ingredient->update([
+                'name' => $data['name'],
+                'unit' => $data['unit'],
+                'min_stock' => $data['min_stock'],
+                'cost_per_unit' => $data['cost_per_unit'],
+            ]);
+
+            if ($request->boolean('recalculate_hpp')) {
+                $this->recalculateProductHppForIngredient($ingredient->id);
+            }
+        });
+
+        $msg = $request->boolean('recalculate_hpp')
+            ? "Bahan baku {$ingredient->name} diperbarui dan HPP menu terkait dihitung ulang."
+            : "Detail bahan baku {$ingredient->name} berhasil diperbarui.";
+
+        return back()->with('success', $msg);
+    }
+
+    public function recalculateHpp(): RedirectResponse
+    {
+        $updatedCount = DB::transaction(function () {
+            $products = Product::with(['recipes.ingredient'])->get();
+            $count = 0;
+
+            foreach ($products as $product) {
+                if ($product->recipes->isEmpty()) {
+                    continue;
+                }
+
+                $totalHpp = $product->recipes->sum(function (Recipe $recipe) {
+                    return (float) $recipe->qty * (float) ($recipe->ingredient?->cost_per_unit ?? 0);
+                });
+
+                $product->update(['hpp' => round((float) $totalHpp, 2)]);
+                $count++;
+            }
+
+            return $count;
+        });
+
+        return back()->with('success', "Perhitungan ulang HPP selesai untuk {$updatedCount} produk berbasis resep.");
+    }
+
+    private function recalculateProductHppForIngredient(int $ingredientId): void
+    {
+        $productIds = Recipe::query()
+            ->where('ingredient_id', $ingredientId)
+            ->pluck('product_id')
+            ->unique();
+
+        if ($productIds->isEmpty()) {
+            return;
+        }
+
+        $products = Product::with(['recipes.ingredient'])
+            ->whereIn('id', $productIds)
+            ->get();
+
+        foreach ($products as $product) {
+            $totalHpp = $product->recipes->sum(function (Recipe $recipe) {
+                return (float) $recipe->qty * (float) ($recipe->ingredient?->cost_per_unit ?? 0);
+            });
+
+            $product->update(['hpp' => round((float) $totalHpp, 2)]);
+        }
+    }
+
     public function regenerateTableQr(Table $table): RedirectResponse
     {
         TableQrCode::updateOrCreate(
