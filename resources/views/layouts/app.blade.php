@@ -67,7 +67,8 @@
                         <a href="{{ route('kds.index') }}" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition {{ request()->routeIs('kds.*') ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-amber-100 hover:bg-white/10' }}">Layar KDS</a>
                     @endif
                     @if(auth()->user()->role === 'owner')
-                        <a href="{{ route('owner.dashboard') }}" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition {{ request()->routeIs('owner.*') ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-amber-100 hover:bg-white/10' }}">Backoffice</a>
+                        <a href="{{ route('owner.dashboard') }}" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition {{ request()->routeIs('owner.dashboard') ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-amber-100 hover:bg-white/10' }}">Backoffice</a>
+                        <a href="{{ route('owner.reports') }}" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition {{ request()->routeIs('owner.reports') ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-amber-100 hover:bg-white/10' }}">Laporan</a>
                     @endif
                     <button type="button" onclick="document.getElementById('pinModal').classList.remove('hidden')" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-100 border border-amber-400/25 font-medium whitespace-nowrap transition">
                         PIN

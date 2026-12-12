@@ -74,6 +74,7 @@ Route::middleware('tenant')->group(function () {
         // Modul Backoffice Owner (Produk, Resep HPP, Stok & Meja QR)
         Route::middleware('role:owner')->prefix('owner')->name('owner.')->group(function () {
             Route::get('/', [OwnerBackofficeController::class, 'dashboard'])->name('dashboard');
+            Route::get('/reports', [OwnerBackofficeController::class, 'reports'])->name('reports');
             Route::post('/products', [OwnerBackofficeController::class, 'storeProduct'])->name('products.store');
             Route::put('/products/{product}/recipes', [OwnerBackofficeController::class, 'syncRecipe'])->name('products.recipes');
             Route::post('/hpp/recalculate', [OwnerBackofficeController::class, 'recalculateHpp'])->name('hpp.recalculate');

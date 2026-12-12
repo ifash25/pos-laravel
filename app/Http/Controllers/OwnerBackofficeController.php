@@ -11,6 +11,7 @@ use App\Models\Recipe;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\TableQrCode;
+use App\Models\User;
 use App\Support\TenantContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,95 @@ class OwnerBackofficeController extends Controller
             'categories',
             'ingredients',
             'tables'
+        ));
+    }
+
+    public function reports(Request $request): View
+    {
+        $tenant = $this->tenantContext->tenant();
+
+        $validated = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'cashier_id' => ['nullable', 'integer'],
+            'payment_method' => ['nullable', 'in:cash,qris,debit,transfer'],
+        ]);
+
+        $from = ! empty($validated['from'])
+            ? \Carbon\Carbon::parse($validated['from'])->startOfDay()
+            : today()->startOfDay();
+        $to = ! empty($validated['to'])
+            ? \Carbon\Carbon::parse($validated['to'])->endOfDay()
+            : today()->endOfDay();
+
+        $baseQuery = Order::query()
+            ->where('status', 'paid')
+            ->whereBetween('created_at', [$from, $to])
+            ->when(! empty($validated['cashier_id']), fn ($q) => $q->where('user_id', $validated['cashier_id']))
+            ->when(! empty($validated['payment_method']), fn ($q) => $q->where('payment_method', $validated['payment_method']));
+
+        $orderCount = (int) (clone $baseQuery)->count();
+        $revenue = (float) (clone $baseQuery)->sum('total');
+        $discountTotal = (float) (clone $baseQuery)->sum('discount');
+        $taxTotal = (float) (clone $baseQuery)->sum('tax');
+
+        $hppTotal = (float) OrderItem::query()
+            ->whereHas('order', fn ($q) => $q->where('status', 'paid')->whereBetween('created_at', [$from, $to]))
+            ->selectRaw('COALESCE(SUM(hpp * qty), 0) as total_hpp')
+            ->value('total_hpp');
+
+        $grossProfit = $revenue - $hppTotal;
+        $grossMarginPct = $revenue > 0 ? ($grossProfit / $revenue) * 100 : 0;
+        $averageTicket = $orderCount > 0 ? $revenue / $orderCount : 0;
+
+        $byPayment = (clone $baseQuery)
+            ->selectRaw('payment_method, COUNT(*) as orders, SUM(total) as revenue')
+            ->groupBy('payment_method')
+            ->orderByDesc('revenue')
+            ->get();
+
+        $byChannel = (clone $baseQuery)
+            ->selectRaw('channel, COUNT(*) as orders, SUM(total) as revenue')
+            ->groupBy('channel')
+            ->orderByDesc('revenue')
+            ->get();
+
+        $topProducts = OrderItem::query()
+            ->whereHas('order', fn ($q) => $q->where('status', 'paid')->whereBetween('created_at', [$from, $to]))
+            ->selectRaw('product_id, name_snapshot, SUM(qty) as qty_sold, SUM(subtotal) as revenue')
+            ->groupBy('product_id', 'name_snapshot')
+            ->orderByDesc('qty_sold')
+            ->limit(10)
+            ->get();
+
+        $orders = (clone $baseQuery)
+            ->with(['items', 'cashier', 'table'])
+            ->latest('created_at')
+            ->paginate(25)
+            ->withQueryString();
+
+        $cashiers = User::query()
+            ->whereIn('role', ['owner', 'kasir'])
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('owner.reports', compact(
+            'tenant',
+            'from',
+            'to',
+            'orderCount',
+            'revenue',
+            'discountTotal',
+            'taxTotal',
+            'hppTotal',
+            'grossProfit',
+            'grossMarginPct',
+            'averageTicket',
+            'byPayment',
+            'byChannel',
+            'topProducts',
+            'orders',
+            'cashiers'
         ));
     }
 
