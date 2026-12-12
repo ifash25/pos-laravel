@@ -288,10 +288,21 @@
                             <td class="py-3 px-3 text-xs uppercase font-bold text-stone-700">{{ $order->payment_method }}</td>
                             <td class="py-3 px-3 text-right font-mono font-bold num-tabular text-stone-900">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
                             <td class="py-3 pl-3 text-right">
-                                <button type="button" onclick="openReceiptById({{ $order->id }})"
-                                    class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-xs font-semibold transition">
-                                    Cetak Struk
-                                </button>
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <button type="button" onclick="openReceiptById({{ $order->id }})"
+                                        class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-xs font-semibold transition">
+                                        Cetak Struk
+                                    </button>
+                                    @if($order->status === 'paid')
+                                        <button type="button"
+                                            class="void-btn px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition"
+                                            data-action="{{ route('pos.orders.void', $order) }}"
+                                            data-order="{{ $order->order_number }}"
+                                            data-total="Rp {{ number_format($order->total, 0, ',', '.') }}">
+                                            Void
+                                        </button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -301,6 +312,44 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Modal Void Transaksi (Kasir, shift aktif sendiri) -->
+    <div id="voidModal" class="hidden fixed inset-0 bg-stone-950/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200/80">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 class="font-bold text-lg text-stone-900">Void Transaksi</h3>
+                    <p class="text-xs text-stone-500 mt-0.5">Stok &amp; poin member akan dikembalikan. Tindakan tercatat di audit.</p>
+                </div>
+                <button type="button" onclick="document.getElementById('voidModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center text-lg leading-none">&times;</button>
+            </div>
+
+            <div class="mb-4 p-3 rounded-2xl bg-red-50 border border-red-200/80 text-sm">
+                <div class="font-mono font-bold text-stone-900" id="voidOrderNumber">-</div>
+                <div class="text-stone-600">Total: <span class="font-mono font-semibold" id="voidOrderTotal">-</span></div>
+            </div>
+
+            <div id="voidErrorBox" class="hidden mb-3 rounded-xl bg-red-100 border border-red-300 px-3 py-2 text-xs text-red-800"></div>
+
+            <form id="voidForm" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">Alasan Void <span class="text-red-600">*</span></label>
+                    <textarea id="voidReason" rows="2" required minlength="5" maxlength="255" placeholder="Mis. salah input, pelanggan batal"
+                        class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">PIN Owner (6 digit) <span class="text-red-600">*</span></label>
+                    <input id="voidOwnerPin" type="password" required inputmode="numeric" maxlength="6" pattern="\d{6}" autocomplete="off" placeholder="Masukkan PIN owner"
+                        class="w-full text-center tracking-[0.5em] font-mono text-lg rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-none">
+                    <p class="text-[11px] text-stone-500 mt-1">Void transaksi memerlukan persetujuan PIN owner.</p>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="document.getElementById('voidModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold transition">Batal</button>
+                    <button type="submit" id="voidSubmitBtn" class="flex-1 py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-sm transition">Konfirmasi Void</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -684,6 +733,60 @@
                 document.getElementById('shiftNonCashSummary').textContent = formatRp(shiftNonCashTotal);
             }
         }
+
+        let voidActionUrl = null;
+
+        document.querySelectorAll('.void-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                voidActionUrl = btn.dataset.action;
+                document.getElementById('voidOrderNumber').textContent = btn.dataset.order;
+                document.getElementById('voidOrderTotal').textContent = btn.dataset.total;
+                document.getElementById('voidForm').reset();
+                document.getElementById('voidErrorBox').classList.add('hidden');
+                document.getElementById('voidModal').classList.remove('hidden');
+            });
+        });
+
+        document.getElementById('voidForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!voidActionUrl) return;
+
+            const errBox = document.getElementById('voidErrorBox');
+            const btn = document.getElementById('voidSubmitBtn');
+            errBox.classList.add('hidden');
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(voidActionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                    },
+                    body: JSON.stringify({
+                        reason: document.getElementById('voidReason').value,
+                        owner_pin: document.getElementById('voidOwnerPin').value
+                    })
+                });
+                const data = await res.json();
+
+                if (!res.ok) {
+                    errBox.textContent = data.message || 'Void gagal diproses.';
+                    errBox.classList.remove('hidden');
+                    return;
+                }
+
+                document.getElementById('voidModal').classList.add('hidden');
+                alert(data.message);
+                window.location.reload();
+            } catch (err) {
+                errBox.textContent = 'Terjadi kesalahan jaringan. Coba lagi.';
+                errBox.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+            }
+        });
 
         async function submitOrder() {
             if (cart.length === 0) return alert('Keranjang masih kosong.');

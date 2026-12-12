@@ -63,6 +63,7 @@ Route::middleware('tenant')->group(function () {
             Route::post('/shifts/open', [PosController::class, 'openShift'])->name('shifts.open');
             Route::post('/shifts/{shift}/close', [PosController::class, 'closeShift'])->name('shifts.close');
             Route::post('/orders', [PosController::class, 'storeOrder'])->name('orders.store');
+            Route::post('/orders/{order}/void', [PosController::class, 'voidOrder'])->name('orders.void');
         });
 
         // Modul Kitchen Display System / Barista (Owner & Barista, Paket ADVANCE)

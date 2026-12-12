@@ -15,19 +15,23 @@ use App\Models\Recipe;
 use App\Models\Shift;
 use App\Models\StockMovement;
 use App\Models\Table;
+use App\Models\User;
+use App\Support\OrderVoidService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class PosController extends Controller
 {
-    public function __construct(private readonly TenantContext $tenantContext)
-    {
-    }
+    public function __construct(
+        private readonly TenantContext $tenantContext,
+        private readonly OrderVoidService $voidService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -123,6 +127,61 @@ class PosController extends Controller
             : back()->with('success', 'Shift kasir ditutup dan direkonsiliasi.');
     }
 
+    public function voidOrder(Request $request, Order $order): JsonResponse
+    {
+        // Security: only paid orders can be voided.
+        if ($order->status !== 'paid') {
+            return response()->json(['message' => 'Hanya transaksi berstatus lunas yang dapat di-void.'], 422);
+        }
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:255'],
+            'owner_pin' => ['required', 'string', 'size:6'],
+        ]);
+
+        $actor = $request->user();
+
+        // Security: kasir may only void orders from their own currently-open shift.
+        // This prevents cross-cashier and cross-shift manipulation.
+        $activeShift = Shift::query()
+            ->where('user_id', $actor->id)
+            ->where('status', 'open')
+            ->first();
+
+        if (! $activeShift) {
+            return response()->json(['message' => 'Anda tidak memiliki shift aktif. Void ditolak.'], 403);
+        }
+
+        if ((int) $order->shift_id !== (int) $activeShift->id) {
+            return response()->json(['message' => 'Transaksi ini bukan bagian dari shift aktif Anda. Void ditolak.'], 403);
+        }
+
+        // Security: a void must be authorized by an OWNER of the same tenant via
+        // the 6-digit owner PIN. A cashier alone cannot void their own order.
+        $authorizingOwner = User::query()
+            ->where('tenant_id', $actor->tenant_id)
+            ->where('role', 'owner')
+            ->where('is_active', true)
+            ->whereNotNull('pin_hash')
+            ->get()
+            ->first(fn (User $u) => Hash::check($data['owner_pin'], $u->pin_hash));
+
+        if (! $authorizingOwner) {
+            return response()->json(['message' => 'PIN owner tidak valid. Void dibatalkan.'], 403);
+        }
+
+        try {
+            $this->voidService->void($order, $actor, $data['reason']);
+        } catch (\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => "Transaksi {$order->order_number} berhasil di-void.",
+            'order_id' => $order->id,
+        ]);
+    }
+
     public function storeOrder(Request $request): JsonResponse
     {
         $tenant = $this->tenantContext->tenant();
@@ -204,7 +263,7 @@ class PosController extends Controller
                     $unitHpp = (float) $product->hpp;
                 }
 
-                $snapshotName = $product->name . ($variant ? " ({$variant->name})" : '');
+                $snapshotName = $product->name.($variant ? " ({$variant->name})" : '');
                 $station = $product->category?->station ?? 'bar';
 
                 $preparedItems[] = [
@@ -250,7 +309,7 @@ class PosController extends Controller
             $table = ! empty($data['table_id']) ? Table::find($data['table_id']) : null;
 
             $order = Order::create([
-                'order_number' => 'ORD-' . now()->format('Ymd') . '-' . strtoupper(Str::random(5)),
+                'order_number' => 'ORD-'.now()->format('Ymd').'-'.strtoupper(Str::random(5)),
                 'shift_id' => $activeShift->id,
                 'member_id' => $data['member_id'] ?? null,
                 'user_id' => $request->user()->id,
@@ -265,7 +324,7 @@ class PosController extends Controller
                 'paid_amount' => $paidAmount,
                 'change_amount' => round($paidAmount - $totalAmount, 2),
                 'status' => 'paid',
-                'notes' => trim(($data['customer_name'] ? "Pelanggan: {$data['customer_name']}. " : '') . ($data['notes'] ?? '')) ?: null,
+                'notes' => trim(($data['customer_name'] ? "Pelanggan: {$data['customer_name']}. " : '').($data['notes'] ?? '')) ?: null,
             ]);
 
             foreach ($preparedItems as $item) {
