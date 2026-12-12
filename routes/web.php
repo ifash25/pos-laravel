@@ -67,7 +67,7 @@ Route::middleware('tenant')->group(function () {
         });
 
         // Modul Kitchen Display System / Barista (Owner & Barista, Paket ADVANCE)
-        Route::middleware(['feature:kds', 'role:owner,barista'])->prefix('kds')->name('kds.')->group(function () {
+        Route::middleware(['feature:kds', 'role:owner,barista,kasir'])->prefix('kds')->name('kds.')->group(function () {
             Route::get('/', [KdsController::class, 'index'])->name('index');
             Route::patch('/items/{orderItem}/status', [KdsController::class, 'updateItemStatus'])->name('items.status');
         });

@@ -63,7 +63,7 @@
                     @if(in_array(auth()->user()->role, ['owner', 'kasir']))
                         <a href="{{ route('pos.index') }}" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition {{ request()->routeIs('pos.*') ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-amber-100 hover:bg-white/10' }}">Kasir POS</a>
                     @endif
-                    @if(isset($tenant) && ($tenant->plan?->code === 'ADVANCE') && in_array(auth()->user()->role, ['owner', 'barista']))
+                    @if(isset($tenant) && ($tenant->plan?->code === 'ADVANCE') && in_array(auth()->user()->role, ['owner', 'barista', 'kasir']))
                         <a href="{{ route('kds.index') }}" class="px-3 py-1.5 rounded-xl whitespace-nowrap transition {{ request()->routeIs('kds.*') ? 'bg-amber-600 text-white font-semibold shadow-sm' : 'text-amber-100 hover:bg-white/10' }}">Layar KDS</a>
                     @endif
                     @if(auth()->user()->role === 'owner')
