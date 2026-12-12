@@ -139,6 +139,7 @@
                         <th class="py-2.5 px-3 text-right">Diskon</th>
                         <th class="py-2.5 px-3 text-right">Total</th>
                         <th class="py-2.5 pl-3 text-right">HPP</th>
+                        <th class="py-2.5 pl-3 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-stone-100">
@@ -155,10 +156,19 @@
                             <td class="py-3 px-3 text-right font-mono num-tabular text-red-700">{{ $order->discount > 0 ? '- Rp ' . number_format($order->discount, 0, ',', '.') : '-' }}</td>
                             <td class="py-3 px-3 text-right font-mono font-bold num-tabular text-stone-900">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
                             <td class="py-3 pl-3 text-right font-mono num-tabular text-amber-800">Rp {{ number_format($orderHpp, 0, ',', '.') }}</td>
+                            <td class="py-3 pl-3 text-right">
+                                <button type="button"
+                                    class="void-btn px-2.5 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition"
+                                    data-action="{{ route('owner.orders.void', $order) }}"
+                                    data-order="{{ $order->order_number }}"
+                                    data-total="Rp {{ number_format($order->total, 0, ',', '.') }}">
+                                    Void
+                                </button>
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-6 text-center text-sm text-stone-500">Belum ada transaksi lunas pada rentang ini.</td>
+                            <td colspan="8" class="py-6 text-center text-sm text-stone-500">Belum ada transaksi lunas pada rentang ini.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -170,4 +180,57 @@
         @endif
     </div>
 </div>
+
+<!-- Modal Konfirmasi Void -->
+<div id="voidModal" class="hidden fixed inset-0 bg-stone-950/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-stone-200/80">
+        <div class="flex justify-between items-start mb-4">
+            <div>
+                <h3 class="font-bold text-lg text-stone-900">Void Transaksi</h3>
+                <p class="text-xs text-stone-500 mt-0.5">Tindakan ini mengembalikan stok, poin member, dan menandai transaksi sebagai void.</p>
+            </div>
+            <button type="button" onclick="document.getElementById('voidModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center text-lg leading-none">&times;</button>
+        </div>
+
+        <div class="mb-4 p-3 rounded-2xl bg-red-50 border border-red-200/80 text-sm">
+            <div class="font-mono font-bold text-stone-900" id="voidOrderNumber">-</div>
+            <div class="text-stone-600">Total: <span class="font-mono font-semibold" id="voidOrderTotal">-</span></div>
+        </div>
+
+        <form id="voidForm" method="POST" action="" class="space-y-3">
+            @csrf
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Alasan Void <span class="text-red-600">*</span></label>
+                <textarea name="reason" rows="2" required minlength="5" maxlength="255" placeholder="Mis. salah input pesanan, pelanggan batal"
+                    class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-none"></textarea>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Kata Sandi Owner <span class="text-red-600">*</span></label>
+                <input type="password" name="password" required autocomplete="current-password" placeholder="Konfirmasi identitas"
+                    class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 text-sm focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-none">
+            </div>
+            <div class="flex gap-2 pt-1">
+                <button type="button" onclick="document.getElementById('voidModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold transition">Batal</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold shadow-sm transition">Konfirmasi Void</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        var modal = document.getElementById('voidModal');
+        var form = document.getElementById('voidForm');
+
+        document.querySelectorAll('.void-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                form.setAttribute('action', btn.dataset.action);
+                document.getElementById('voidOrderNumber').textContent = btn.dataset.order;
+                document.getElementById('voidOrderTotal').textContent = btn.dataset.total;
+                form.reset();
+                modal.classList.remove('hidden');
+            });
+        });
+    })();
+</script>
 @endsection

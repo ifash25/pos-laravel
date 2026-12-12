@@ -8,22 +8,23 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\Recipe;
+use App\Models\Shift;
 use App\Models\StockMovement;
 use App\Models\Table;
 use App\Models\TableQrCode;
 use App\Models\User;
 use App\Support\TenantContext;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class OwnerBackofficeController extends Controller
 {
-    public function __construct(private readonly TenantContext $tenantContext)
-    {
-    }
+    public function __construct(private readonly TenantContext $tenantContext) {}
 
     public function dashboard(): View
     {
@@ -76,10 +77,10 @@ class OwnerBackofficeController extends Controller
         ]);
 
         $from = ! empty($validated['from'])
-            ? \Carbon\Carbon::parse($validated['from'])->startOfDay()
+            ? Carbon::parse($validated['from'])->startOfDay()
             : today()->startOfDay();
         $to = ! empty($validated['to'])
-            ? \Carbon\Carbon::parse($validated['to'])->endOfDay()
+            ? Carbon::parse($validated['to'])->endOfDay()
             : today()->endOfDay();
 
         $baseQuery = Order::query()
@@ -153,6 +154,88 @@ class OwnerBackofficeController extends Controller
         ));
     }
 
+    public function voidOrder(Request $request, Order $order): RedirectResponse
+    {
+        // Security: only paid orders can be voided.
+        if ($order->status !== 'paid') {
+            return back()->with('error', 'Hanya transaksi berstatus lunas yang dapat di-void.');
+        }
+
+        $data = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:255'],
+            'password' => ['required', 'string'],
+        ]);
+
+        // Security: re-authenticate the owner before a destructive action.
+        $actor = $request->user();
+        if (! $actor || ! $actor->hasRole('owner') || ! Hash::check($data['password'], $actor->password)) {
+            return back()->with('error', 'Konfirmasi kata sandi owner gagal. Void dibatalkan.');
+        }
+
+        // Security: refuse voiding orders tied to an already-closed cash shift,
+        // because that would silently corrupt the closed shift reconciliation.
+        if ($order->shift_id) {
+            $shiftOpen = Shift::query()
+                ->whereKey($order->shift_id)
+                ->where('status', 'open')
+                ->exists();
+
+            if (! $shiftOpen) {
+                return back()->with('error', 'Transaksi milik shift yang sudah ditutup tidak dapat di-void. Lakukan koreksi melalui laporan shift.');
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($order, $actor, $data) {
+                // Re-lock and re-check status to prevent race conditions / double void.
+                $locked = Order::query()->lockForUpdate()->find($order->id);
+
+                if (! $locked || $locked->status !== 'paid') {
+                    throw new \RuntimeException('Transaksi sudah diproses atau tidak ditemukan.');
+                }
+
+                // 1. Reverse stock: return ingredients deducted for this order.
+                $movements = StockMovement::query()
+                    ->where('type', 'out')
+                    ->where('note', 'Penjualan '.$locked->order_number)
+                    ->get();
+
+                foreach ($movements as $movement) {
+                    Ingredient::whereKey($movement->ingredient_id)->increment('stock_qty', (float) $movement->qty);
+
+                    StockMovement::create([
+                        'ingredient_id' => $movement->ingredient_id,
+                        'user_id' => $actor->id,
+                        'type' => 'in',
+                        'qty' => (float) $movement->qty,
+                        'note' => 'Void '.$locked->order_number,
+                    ]);
+                }
+
+                // 2. Reverse member loyalty (points and total spend).
+                if ($locked->member_id) {
+                    $member = Member::find($locked->member_id);
+                    if ($member) {
+                        $member->decrement('total_spent', (float) $locked->total);
+                        $member->decrement('points', (int) floor((float) $locked->total / 10000));
+                    }
+                }
+
+                // 3. Mark the order void with full audit trail.
+                $locked->update([
+                    'status' => 'void',
+                    'void_reason' => $data['reason'],
+                    'voided_by' => $actor->id,
+                    'voided_at' => now(),
+                ]);
+            });
+        } catch (\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Transaksi {$order->order_number} berhasil di-void.");
+    }
+
     public function storeProduct(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -167,7 +250,7 @@ class OwnerBackofficeController extends Controller
         Product::create([
             'category_id' => $data['category_id'],
             'name' => $data['name'],
-            'sku' => $data['sku'] ?? 'SKU-' . strtoupper(Str::random(6)),
+            'sku' => $data['sku'] ?? 'SKU-'.strtoupper(Str::random(6)),
             'base_price' => $data['base_price'],
             'takeaway_price' => $data['takeaway_price'] ?? null,
             'hpp' => $data['hpp'] ?? 0,
