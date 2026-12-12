@@ -133,6 +133,7 @@
                             <th class="py-2.5 px-3">HPP Resep</th>
                             <th class="py-2.5 px-3">Margin</th>
                             <th class="py-2.5 pl-3">Atur Bahan Resep</th>
+                            <th class="py-2.5 pl-3 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-stone-100">
@@ -142,8 +143,17 @@
                             @endphp
                             <tr class="hover:bg-stone-50/80 transition align-top">
                                 <td class="py-3 pr-3">
-                                    <div class="font-bold text-stone-900">{{ $product->name }}</div>
-                                    <div class="text-xs text-stone-500">{{ $product->category->name ?? '-' }} &bull; <span class="font-mono">{{ $product->sku }}</span></div>
+                                    <div class="flex items-start gap-3">
+                                        @if($product->image)
+                                            <img src="{{ asset('storage/' . $product->image) }}" alt="{{ $product->name }}" class="w-12 h-12 rounded-xl object-cover border border-stone-200 shrink-0">
+                                        @else
+                                            <div class="w-12 h-12 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center shrink-0 text-stone-400 text-xs">No Img</div>
+                                        @endif
+                                        <div>
+                                            <div class="font-bold text-stone-900">{{ $product->name }}</div>
+                                            <div class="text-xs text-stone-500">{{ $product->category->name ?? '-' }} &bull; <span class="font-mono">{{ $product->sku }}</span></div>
+                                        </div>
+                                    </div>
                                     @if($product->recipes->isNotEmpty())
                                         <div class="flex flex-wrap gap-1 mt-1.5">
                                             @foreach($product->recipes as $rec)
@@ -178,6 +188,21 @@
                                             class="w-20 rounded-xl border border-stone-300 bg-stone-50/70 px-2 py-1.5 text-xs font-mono num-tabular">
                                         <button type="submit" class="px-3 py-1.5 rounded-xl bg-stone-900 hover:bg-amber-800 text-white text-xs font-semibold shrink-0 transition">Set</button>
                                     </form>
+                                </td>
+                                <td class="py-3 pl-3 text-right">
+                                    <button type="button"
+                                        class="edit-product-btn px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-bold transition"
+                                        data-action="{{ route('owner.products.update', $product) }}"
+                                        data-id="{{ $product->id }}"
+                                        data-name="{{ $product->name }}"
+                                        data-category-id="{{ $product->category_id }}"
+                                        data-sku="{{ $product->sku }}"
+                                        data-base-price="{{ (float) $product->base_price }}"
+                                        data-takeaway-price="{{ (float) $product->takeaway_price }}"
+                                        data-hpp="{{ (float) $product->hpp }}"
+                                        data-image="{{ $product->image ? asset('storage/' . $product->image) : '' }}">
+                                        Edit
+                                    </button>
                                 </td>
                             </tr>
                         @endforeach
@@ -333,4 +358,88 @@
         </div>
     </div>
 </div>
+
+<!-- Modal Edit Produk -->
+<div id="editProductModal" class="hidden fixed inset-0 bg-stone-950/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-stone-200/80 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-lg text-stone-900">Edit Menu</h3>
+            <button type="button" onclick="document.getElementById('editProductModal').classList.add('hidden')" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center text-lg leading-none">&times;</button>
+        </div>
+
+        <form id="editProductForm" method="POST" enctype="multipart/form-data" class="space-y-3 text-sm">
+            @csrf
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Kategori</label>
+                <select name="category_id" id="editCategoryId" required class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+                    @foreach($categories as $category)
+                        <option value="{{ $category->id }}">{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Nama Produk</label>
+                <input type="text" name="name" id="editName" required class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">SKU</label>
+                <input type="text" name="sku" id="editSku" class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 font-mono focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">Harga Dine In</label>
+                    <input type="number" name="base_price" id="editBasePrice" min="0" step="500" required class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 font-mono num-tabular focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-stone-700 mb-1">Harga Takeaway</label>
+                    <input type="number" name="takeaway_price" id="editTakeawayPrice" min="0" step="500" class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 font-mono num-tabular focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+                </div>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">HPP</label>
+                <input type="number" name="hpp" id="editHpp" min="0" step="100" class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2.5 font-mono num-tabular focus:bg-white focus:ring-2 focus:ring-amber-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Ganti Foto Menu (Biarkan kosong jika tidak diganti)</label>
+                <div id="currentImagePreview" class="hidden mb-2">
+                    <img id="editImagePreview" src="" alt="Current" class="w-20 h-20 rounded-xl object-cover border border-stone-200">
+                </div>
+                <input type="file" name="image" accept="image/jpeg,image/png,image/webp"
+                    class="w-full rounded-xl border border-stone-300 bg-stone-50/70 px-3 py-2 text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-amber-100 file:text-amber-900 hover:file:bg-amber-200 transition">
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button type="button" onclick="document.getElementById('editProductModal').classList.add('hidden')" class="flex-1 py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold transition">Batal</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-2xl bg-amber-800 hover:bg-amber-900 text-white font-bold shadow-sm transition">Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    (function () {
+        const form = document.getElementById('editProductForm');
+        document.querySelectorAll('.edit-product-btn').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                form.setAttribute('action', btn.dataset.action);
+                document.getElementById('editCategoryId').value = btn.dataset.categoryId;
+                document.getElementById('editName').value = btn.dataset.name;
+                document.getElementById('editSku').value = btn.dataset.sku;
+                document.getElementById('editBasePrice').value = btn.dataset.basePrice;
+                document.getElementById('editTakeawayPrice').value = btn.dataset.takeawayPrice;
+                document.getElementById('editHpp').value = btn.dataset.hpp;
+
+                const previewWrap = document.getElementById('currentImagePreview');
+                const previewImg = document.getElementById('editImagePreview');
+                if (btn.dataset.image) {
+                    previewImg.src = btn.dataset.image;
+                    previewWrap.classList.remove('hidden');
+                } else {
+                    previewWrap.classList.add('hidden');
+                }
+
+                document.getElementById('editProductModal').classList.remove('hidden');
+            });
+        });
+    })();
+</script>
 @endsection

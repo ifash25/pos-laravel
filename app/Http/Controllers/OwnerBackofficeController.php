@@ -230,6 +230,41 @@ class OwnerBackofficeController extends Controller
         return back()->with('success', 'Produk berhasil ditambahkan.');
     }
 
+    public function updateProduct(Request $request, Product $product): RedirectResponse
+    {
+        $data = $request->validate([
+            'category_id' => ['required', 'exists:categories,id'],
+            'name' => ['required', 'string', 'max:120'],
+            'sku' => ['nullable', 'string', 'max:50'],
+            'base_price' => ['required', 'numeric', 'min:0'],
+            'takeaway_price' => ['nullable', 'numeric', 'min:0'],
+            'hpp' => ['nullable', 'numeric', 'min:0'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:2048'],
+        ]);
+
+        $imagePath = $product->image;
+
+        if ($request->hasFile('image')) {
+            // Delete the old image if it exists and is not shared.
+            if ($imagePath && \Illuminate\Support\Facades\Storage::disk('public')->exists($imagePath)) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($imagePath);
+            }
+            $imagePath = $request->file('image')->store('products', 'public');
+        }
+
+        $product->update([
+            'category_id' => $data['category_id'],
+            'name' => $data['name'],
+            'sku' => $data['sku'] ?? $product->sku,
+            'base_price' => $data['base_price'],
+            'takeaway_price' => $data['takeaway_price'] ?? null,
+            'hpp' => $data['hpp'] ?? 0,
+            'image' => $imagePath,
+        ]);
+
+        return back()->with('success', 'Produk berhasil diperbarui.');
+    }
+
     public function syncRecipe(Request $request, Product $product): RedirectResponse
     {
         $data = $request->validate([
