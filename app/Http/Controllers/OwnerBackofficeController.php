@@ -51,6 +51,11 @@ class OwnerBackofficeController extends Controller
             ->orderBy('stock_qty')
             ->get();
 
+        $staffs = User::where('tenant_id', $tenant->id)
+            ->whereIn('role', ['kasir', 'barista'])
+            ->orderBy('name')
+            ->get();
+
         $products = Product::with(['category', 'recipes.ingredient'])->orderBy('name')->get();
         $categories = Category::orderBy('sort_order')->get();
         $ingredients = Ingredient::orderBy('name')->get();
@@ -58,6 +63,7 @@ class OwnerBackofficeController extends Controller
 
         return view('owner.dashboard', compact(
             'tenant',
+            'staffs',
             'todayRevenue',
             'todayOrderCount',
             'todayHpp',
@@ -196,6 +202,44 @@ class OwnerBackofficeController extends Controller
         }
 
         return back()->with('success', "Transaksi {$order->order_number} berhasil di-void.");
+    }
+
+    public function storeStaff(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8'],
+            'pin' => ['required', 'digits:6'],
+            'role' => ['required', 'in:kasir,barista'],
+        ]);
+
+        $tenant = $this->tenantContext->tenant();
+
+        User::create([
+            'tenant_id' => $tenant->id,
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => Hash::make($data['password']),
+            'pin_hash' => Hash::make($data['pin']),
+            'role' => $data['role'],
+            'is_active' => true,
+        ]);
+
+        return back()->with('success', "Staf {$data['name']} berhasil ditambahkan.");
+    }
+
+    public function destroyStaff(Request $request, User $staff): RedirectResponse
+    {
+        $tenant = $this->tenantContext->tenant();
+
+        if ($staff->tenant_id !== $tenant->id || ! in_array($staff->role, ['kasir', 'barista'], true)) {
+            abort(403, 'Akses ditolak.');
+        }
+
+        $staff->update(['is_active' => false]);
+
+        return back()->with('success', "Akses staf {$staff->name} berhasil dinonaktifkan.");
     }
 
     public function storeProduct(Request $request): RedirectResponse

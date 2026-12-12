@@ -70,6 +70,9 @@
             <button type="button" onclick="switchTab('tables')" id="tab-btn-tables" class="tab-btn py-3 px-1 border-b-2 text-sm transition-colors whitespace-nowrap border-transparent text-stone-500 hover:text-stone-800 hover:border-stone-300 font-semibold">
                 Meja &amp; QR
             </button>
+            <button type="button" onclick="switchTab('staff')" id="tab-btn-staff" class="tab-btn py-3 px-1 border-b-2 text-sm transition-colors whitespace-nowrap border-transparent text-stone-500 hover:text-stone-800 hover:border-stone-300 font-semibold">
+                Manajemen Staf
+            </button>
         </nav>
     </div>
 
@@ -280,6 +283,111 @@
                         @endif
                     </div>
                 @endforeach
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: MANAJEMEN STAF -->
+    <div id="tab-staff" class="tab-content space-y-4 hidden">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <!-- Form Tambah Staf -->
+            <div class="xl:col-span-4 bg-white rounded-3xl border border-stone-200/80 p-5 shadow-xs">
+                <div class="mb-4">
+                    <h2 class="font-extrabold text-base text-stone-900 tracking-tight">Tambah Staf Baru</h2>
+                    <p class="text-xs text-stone-500 mt-0.5">Daftarkan akun Kasir atau Barista untuk kafe Anda.</p>
+                </div>
+                <form method="POST" action="{{ route('owner.staff.store') }}" class="space-y-3 text-sm">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-semibold text-stone-700 mb-1">Nama Lengkap</label>
+                        <input type="text" name="name" required placeholder="Mis. Budi Santoso" class="w-full rounded-xl border border-stone-300 bg-stone-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-amber-600 outline-none transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-stone-700 mb-1">Email Login</label>
+                        <input type="email" name="email" required placeholder="budi@kopi.id" class="w-full rounded-xl border border-stone-300 bg-stone-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-amber-600 outline-none transition">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-stone-700 mb-1">Password</label>
+                            <input type="password" name="password" minlength="8" required placeholder="Min 8 char" class="w-full rounded-xl border border-stone-300 bg-stone-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-amber-600 outline-none transition">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-stone-700 mb-1">PIN (6 Digit)</label>
+                            <input type="text" name="pin" maxlength="6" pattern="\d{6}" required placeholder="123456" class="w-full rounded-xl border border-stone-300 bg-stone-50/50 px-3 py-2.5 font-mono focus:bg-white focus:ring-2 focus:ring-amber-600 outline-none transition">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-stone-700 mb-1">Posisi / Role</label>
+                        <select name="role" class="w-full rounded-xl border border-stone-300 bg-stone-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-amber-600 outline-none transition">
+                            <option value="kasir">Kasir</option>
+                            <option value="barista">Barista</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm shadow-sm transition mt-2">
+                        Tambah Staf
+                    </button>
+                </form>
+            </div>
+
+            <!-- Daftar Staf -->
+            <div class="xl:col-span-8 bg-white rounded-3xl border border-stone-200/80 p-5 shadow-xs">
+                <div class="mb-4">
+                    <h2 class="font-extrabold text-base text-stone-900 tracking-tight">Daftar Staf Kafe</h2>
+                    <p class="text-xs text-stone-500 mt-0.5">Kelola akses kasir dan barista Anda di sini.</p>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-[11px] uppercase tracking-wider text-stone-500 border-b border-stone-200">
+                            <tr>
+                                <th class="py-3 pr-3">Nama Staf</th>
+                                <th class="py-3 px-3">Posisi</th>
+                                <th class="py-3 px-3">Status</th>
+                                <th class="py-3 pl-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-stone-100">
+                            @forelse($staffs as $staff)
+                                <tr class="hover:bg-stone-50/80 transition">
+                                    <td class="py-3 pr-3">
+                                        <div class="font-bold text-stone-900">{{ $staff->name }}</div>
+                                        <div class="text-xs text-stone-500 mt-0.5">{{ $staff->email }}</div>
+                                    </td>
+                                    <td class="py-3 px-3 text-xs">
+                                        <span class="font-bold uppercase tracking-wider text-stone-700">{{ $staff->role }}</span>
+                                    </td>
+                                    <td class="py-3 px-3">
+                                        @if($staff->is_active)
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/60 text-xs font-bold">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Aktif
+                                            </span>
+                                        @else
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-stone-100 text-stone-500 border border-stone-200 text-xs font-bold">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-stone-400"></span> Nonaktif
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td class="py-3 pl-3 text-right">
+                                        @if($staff->is_active)
+                                            <form method="POST" action="{{ route('owner.staff.destroy', $staff) }}" onsubmit="return confirm('Yakin ingin menonaktifkan akses staf ini?')" class="inline-block">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition">
+                                                    Nonaktifkan
+                                                </button>
+                                            </form>
+                                        @else
+                                            <span class="text-xs text-stone-400 italic">Akses dicabut</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="4" class="py-6 text-center text-xs text-stone-400">Belum ada staf yang didaftarkan.</td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>

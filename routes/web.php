@@ -83,6 +83,8 @@ Route::middleware('tenant')->group(function () {
             Route::post('/products/{product}', [OwnerBackofficeController::class, 'updateProduct'])->name('products.update');
             Route::put('/products/{product}/recipes', [OwnerBackofficeController::class, 'syncRecipe'])->name('products.recipes');
             Route::post('/hpp/recalculate', [OwnerBackofficeController::class, 'recalculateHpp'])->name('hpp.recalculate');
+            Route::post('/staff', [OwnerBackofficeController::class, 'storeStaff'])->name('staff.store');
+            Route::delete('/staff/{staff}', [OwnerBackofficeController::class, 'destroyStaff'])->name('staff.destroy');
             Route::post('/ingredients', [OwnerBackofficeController::class, 'storeIngredient'])->name('ingredients.store');
             Route::patch('/ingredients/{ingredient}', [OwnerBackofficeController::class, 'updateIngredient'])->name('ingredients.update');
             Route::post('/ingredients/{ingredient}/stock', [OwnerBackofficeController::class, 'adjustStock'])->name('ingredients.stock');
