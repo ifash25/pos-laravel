@@ -621,7 +621,7 @@
             <select name="recipes[${index}][ingredient_id]" required class="flex-1 rounded-xl border border-stone-300 bg-stone-50/70 px-2 py-2 text-xs focus:ring-2 focus:ring-amber-600 focus:outline-none">
                 ${options}
             </select>
-            <input type="number" name="recipes[${index}][qty]" step="0.01" min="0.001" required value="${qty}" placeholder="Qty" class="w-20 rounded-xl border border-stone-300 bg-stone-50/70 px-2 py-2 text-xs font-mono num-tabular focus:ring-2 focus:ring-amber-600 focus:outline-none">
+            <input type="number" name="recipes[${index}][qty]" step="any" min="0.001" required value="${qty}" placeholder="Qty" class="w-20 rounded-xl border border-stone-300 bg-stone-50/70 px-2 py-2 text-xs font-mono num-tabular focus:ring-2 focus:ring-amber-600 focus:outline-none">
             <button type="button" onclick="this.parentElement.remove(); reindexRecipes();" class="w-8 h-8 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center font-bold shrink-0 transition">&times;</button>
         `;
         container.appendChild(row);
