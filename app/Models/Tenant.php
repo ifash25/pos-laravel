@@ -19,6 +19,7 @@ class Tenant extends Model
         'subscription_status',
         'trial_ends_at',
         'subscription_ends_at',
+        'tax_rate',
         'is_active',
     ];
 
@@ -27,6 +28,7 @@ class Tenant extends Model
         return [
             'trial_ends_at' => 'datetime',
             'subscription_ends_at' => 'datetime',
+            'tax_rate' => 'decimal:2',
             'is_active' => 'boolean',
         ];
     }

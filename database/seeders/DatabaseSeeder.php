@@ -93,6 +93,7 @@ class DatabaseSeeder extends Seeder
                 'plan_id' => $advancePlan->id,
                 'subscription_status' => 'active',
                 'subscription_ends_at' => now()->addYear(),
+                'tax_rate' => 11,
                 'is_active' => true,
             ]
         );

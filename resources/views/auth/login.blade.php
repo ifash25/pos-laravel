@@ -13,7 +13,7 @@
             </p>
         </div>
 
-        <form method="POST" action="{{ route('login.attempt') }}" class="space-y-4">
+        <form method="POST" action="{{ route('login.attempt', $tenant ? ['tenant' => $tenant->slug] : []) }}" class="space-y-4">
             @csrf
             <div>
                 <label for="email" class="block text-sm font-medium text-stone-700 mb-1">Email Akun</label>
