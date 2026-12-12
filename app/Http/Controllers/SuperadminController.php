@@ -104,6 +104,44 @@ class SuperadminController extends Controller
         return back()->with('success', "Langganan {$tenant->name} berhasil diperbarui.");
     }
 
+    public function updateTenant(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'subdomain' => ['required', 'alpha_dash', 'max:50', 'unique:tenants,slug,' . $tenant->id],
+            'owner_name' => ['required', 'string', 'max:120'],
+            'owner_email' => ['required', 'email', 'max:150'],
+        ]);
+
+        $tenant->update([
+            'name' => $data['name'],
+            'slug' => Str::lower($data['subdomain']),
+            'owner_name' => $data['owner_name'],
+            'owner_email' => $data['owner_email'],
+        ]);
+
+        return back()->with('success', "Data tenant {$tenant->name} berhasil diperbarui.");
+    }
+
+    public function destroyTenant(Request $request, Tenant $tenant): RedirectResponse
+    {
+        $data = $request->validate([
+            'confirm_name' => ['required', 'string'],
+        ]);
+
+        if (Str::lower(trim($data['confirm_name'])) !== Str::lower($tenant->name)) {
+            return back()->withErrors(['confirm_name' => 'Nama tenant tidak cocok. Penghapusan dibatalkan.']);
+        }
+
+        $name = $tenant->name;
+
+        DB::transaction(function () use ($tenant) {
+            $tenant->delete();
+        });
+
+        return back()->with('success', "Tenant {$name} beserta seluruh datanya berhasil dihapus.");
+    }
+
     public function updatePlanPrice(Request $request, SubscriptionPlan $plan): RedirectResponse
     {
         $data = $request->validate([

@@ -38,6 +38,8 @@ Route::get('/langganan-berakhir', function (TenantContext $tenantContext) {
 Route::middleware(['auth', 'role:superadmin'])->prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/', [SuperadminController::class, 'dashboard'])->name('dashboard');
     Route::post('/tenants', [SuperadminController::class, 'storeTenant'])->name('tenants.store');
+    Route::patch('/tenants/{tenant}', [SuperadminController::class, 'updateTenant'])->name('tenants.update');
+    Route::delete('/tenants/{tenant}', [SuperadminController::class, 'destroyTenant'])->name('tenants.destroy');
     Route::patch('/tenants/{tenant}/subscription', [SuperadminController::class, 'updateSubscription'])->name('tenants.subscription');
     Route::patch('/plans/{plan}/price', [SuperadminController::class, 'updatePlanPrice'])->name('plans.price');
 });
