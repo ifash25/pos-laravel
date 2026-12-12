@@ -273,8 +273,13 @@
                 </thead>
                 <tbody id="shiftOrdersBody" class="divide-y divide-stone-100">
                     @forelse($shiftOrders as $order)
-                        <tr class="hover:bg-stone-50/80 transition">
-                            <td class="py-3 pr-3 font-mono font-semibold text-xs text-stone-900">{{ $order->order_number }}</td>
+                        <tr class="hover:bg-stone-50/80 transition {{ $order->status === 'void' ? 'bg-red-50/20 opacity-80' : '' }}">
+                            <td class="py-3 pr-3 font-mono font-semibold text-xs {{ $order->status === 'void' ? 'text-stone-400 line-through' : 'text-stone-900' }}">
+                                {{ $order->order_number }}
+                                @if($order->status === 'void')
+                                    <span class="ml-1 inline-block px-1.5 py-0.5 rounded text-[10px] bg-red-100 text-red-700 font-bold uppercase tracking-wider no-underline" style="text-decoration: none !important;">Void</span>
+                                @endif
+                            </td>
                             <td class="py-3 px-3 font-mono text-xs text-stone-600">{{ $order->created_at?->format('H:i') ?? '-' }}</td>
                             <td class="py-3 px-3 text-xs">
                                 <span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-700 font-semibold uppercase">{{ $order->channel }}</span>
@@ -282,15 +287,15 @@
                                     <span class="text-stone-600 ml-1 font-medium">Meja {{ $order->table_number }}</span>
                                 @endif
                             </td>
-                            <td class="py-3 px-3 text-xs text-stone-700">
+                            <td class="py-3 px-3 text-xs text-stone-700 {{ $order->status === 'void' ? 'line-through text-stone-400' : '' }}">
                                 {{ $order->items->map(fn ($i) => $i->qty . 'x ' . $i->name_snapshot)->implode(', ') }}
                             </td>
                             <td class="py-3 px-3 text-xs uppercase font-bold text-stone-700">{{ $order->payment_method }}</td>
-                            <td class="py-3 px-3 text-right font-mono font-bold num-tabular text-stone-900">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                            <td class="py-3 px-3 text-right font-mono font-bold num-tabular {{ $order->status === 'void' ? 'text-stone-400 line-through' : 'text-stone-900' }}">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
                             <td class="py-3 pl-3 text-right">
                                 <div class="flex items-center justify-end gap-1.5">
                                     <button type="button" onclick="openReceiptById({{ $order->id }})"
-                                        class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-xs font-semibold transition">
+                                        class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200/80 text-amber-900 text-xs font-semibold transition {{ $order->status === 'void' ? 'opacity-50 grayscale' : '' }}">
                                         Cetak Struk
                                     </button>
                                     @if($order->status === 'paid')
@@ -399,6 +404,9 @@
 
             <div class="bg-stone-100 p-4 rounded-2xl flex justify-center max-h-[58vh] overflow-y-auto">
                 <div id="receiptPrintArea" class="paper-58 w-[240px] bg-white text-stone-900 font-mono text-[11px] leading-relaxed p-4 border border-stone-200 shadow-sm">
+                    <div id="rcpVoidBanner" class="hidden text-center font-bold text-xs border border-stone-900 p-1 mb-2 uppercase">
+                        *** VOID / DIBATALKAN ***
+                    </div>
                     <div class="text-center border-b border-dashed border-stone-400 pb-2 mb-2">
                         <div class="font-bold text-sm uppercase">{{ $tenant->name ?? 'KopiPOS' }}</div>
                         @if($tenant->address)
@@ -456,6 +464,8 @@
         $serializedShiftOrders = $shiftOrders->map(function ($o) {
             return [
                 'id' => $o->id,
+                'status' => $o->status,
+                'void_reason' => $o->void_reason,
                 'order_number' => $o->order_number,
                 'created_at' => $o->created_at?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
                 'time_short' => $o->created_at?->format('H:i') ?? now()->format('H:i'),
@@ -652,6 +662,17 @@
         }
 
         function openReceiptModal(order) {
+            const voidBanner = document.getElementById('rcpVoidBanner');
+            if (order.status === 'void') {
+                voidBanner.classList.remove('hidden');
+                if (order.void_reason) {
+                    voidBanner.textContent = '*** VOID: ' + order.void_reason + ' ***';
+                } else {
+                    voidBanner.textContent = '*** VOID / DIBATALKAN ***';
+                }
+            } else {
+                voidBanner.classList.add('hidden');
+            }
             document.getElementById('rcpOrderNumber').textContent = order.order_number;
             document.getElementById('rcpDateTime').textContent = order.created_at;
             document.getElementById('rcpCashier').textContent = order.cashier_name || '{{ auth()->user()->name ?? '-' }}';
