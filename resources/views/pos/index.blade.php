@@ -1,6 +1,37 @@
 @extends('layouts.app', ['title' => 'Kasir POS - ' . ($tenant->name ?? 'KopiPOS')])
 
 @section('content')
+<style>
+    @media print {
+        body * {
+            visibility: hidden !important;
+        }
+        #receiptPrintArea,
+        #receiptPrintArea * {
+            visibility: visible !important;
+        }
+        #receiptPrintArea {
+            position: fixed;
+            left: 0;
+            top: 0;
+            margin: 0;
+            padding: 8px;
+            box-shadow: none !important;
+            border: none !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+        }
+        #receiptPrintArea.paper-58 {
+            width: 58mm !important;
+            font-size: 10px !important;
+        }
+        #receiptPrintArea.paper-80 {
+            width: 80mm !important;
+            font-size: 11px !important;
+        }
+    }
+</style>
+
 @if(! $activeShift)
     <div class="max-w-md mx-auto bg-white rounded-2xl shadow-sm border border-stone-200 p-6 mt-8">
         <h2 class="text-xl font-bold text-stone-900 mb-1">Buka Shift Kasir</h2>
@@ -23,14 +54,30 @@
         </form>
     </div>
 @else
+    @php
+        $shiftCashTotal = $shiftOrders->where('status', 'paid')->where('payment_method', 'cash')->sum('total');
+        $shiftNonCashTotal = $shiftOrders->where('status', 'paid')->where('payment_method', '!=', 'cash')->sum('total');
+    @endphp
+
     <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-stone-200 rounded-xl px-4 py-2.5 mb-4 text-sm">
-        <div>
-            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>
-            Shift Aktif sejak <strong>{{ $activeShift->opened_at->format('H:i') }}</strong> &bull; Modal Awal: <strong>Rp {{ number_format($activeShift->opening_cash, 0, ',', '.') }}</strong>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div>
+                <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>
+                Shift Aktif sejak <strong>{{ $activeShift->opened_at->format('H:i') }}</strong> &bull; Modal Awal: <strong>Rp {{ number_format($activeShift->opening_cash, 0, ',', '.') }}</strong>
+            </div>
+            <div class="text-xs text-stone-500">
+                Tunai: <strong id="shiftCashSummary" class="text-stone-800">Rp {{ number_format($shiftCashTotal, 0, ',', '.') }}</strong> &bull;
+                Non-Tunai: <strong id="shiftNonCashSummary" class="text-stone-800">Rp {{ number_format($shiftNonCashTotal, 0, ',', '.') }}</strong>
+            </div>
         </div>
-        <button type="button" onclick="document.getElementById('closeShiftModal').classList.remove('hidden')" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold">
-            Tutup Shift Kasir
-        </button>
+        <div class="flex items-center gap-2">
+            <a href="#shiftHistorySection" class="px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold">
+                Riwayat (<span id="shiftOrderCountBadge">{{ $shiftOrders->count() }}</span>)
+            </a>
+            <button type="button" onclick="document.getElementById('closeShiftModal').classList.remove('hidden')" class="px-3 py-1.5 rounded-lg bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold">
+                Tutup Shift Kasir
+            </button>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -157,6 +204,65 @@
         </div>
     </div>
 
+    <!-- Daftar Riwayat Transaksi Shift Aktif -->
+    <div id="shiftHistorySection" class="mt-8 bg-white rounded-2xl border border-stone-200 p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+                <h2 class="font-bold text-base text-stone-900">Riwayat Transaksi Shift Ini</h2>
+                <p class="text-xs text-stone-500">Daftar pesanan yang tercatat sejak shift dibuka pukul {{ $activeShift->opened_at->format('H:i') }}.</p>
+            </div>
+            <div class="text-xs text-stone-600">
+                Total Transaksi: <strong id="shiftHistoryTotalCount">{{ $shiftOrders->count() }}</strong>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="text-xs uppercase text-stone-500 border-b border-stone-200">
+                    <tr>
+                        <th class="py-2.5 pr-3">No. Order</th>
+                        <th class="py-2.5 px-3">Waktu</th>
+                        <th class="py-2.5 px-3">Channel / Meja</th>
+                        <th class="py-2.5 px-3">Item</th>
+                        <th class="py-2.5 px-3">Metode</th>
+                        <th class="py-2.5 px-3 text-right">Total</th>
+                        <th class="py-2.5 pl-3 text-right">Struk</th>
+                    </tr>
+                </thead>
+                <tbody id="shiftOrdersBody" class="divide-y divide-stone-100">
+                    @forelse($shiftOrders as $order)
+                        <tr class="hover:bg-stone-50">
+                            <td class="py-3 pr-3 font-semibold text-stone-900">{{ $order->order_number }}</td>
+                            <td class="py-3 px-3 text-xs text-stone-600">{{ $order->created_at?->format('H:i') ?? '-' }}</td>
+                            <td class="py-3 px-3 text-xs">
+                                <span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium uppercase">{{ $order->channel }}</span>
+                                @if($order->table_number)
+                                    <span class="text-stone-600 ml-1">Meja {{ $order->table_number }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3 px-3 text-xs text-stone-700">
+                                {{ $order->items->map(fn ($i) => $i->qty . 'x ' . $i->name_snapshot)->implode(', ') }}
+                            </td>
+                            <td class="py-3 px-3 text-xs uppercase font-semibold text-stone-700">{{ $order->payment_method }}</td>
+                            <td class="py-3 px-3 text-right font-bold text-stone-900">Rp {{ number_format($order->total, 0, ',', '.') }}</td>
+                            <td class="py-3 pl-3 text-right">
+                                <button type="button" onclick="openReceiptById({{ $order->id }})"
+                                    class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold">
+                                    Cetak Struk
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr id="emptyShiftOrdersRow">
+                            <td colspan="7" class="py-8 text-center text-stone-400 text-sm">Belum ada transaksi pada shift ini.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Modal Tutup Shift -->
     <div id="closeShiftModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-sm w-full p-6">
             <h3 class="font-bold text-lg mb-3">Tutup Shift & Rekonsiliasi Kas</h3>
@@ -178,11 +284,120 @@
         </div>
     </div>
 
+    <!-- Modal Struk Termal 58mm / 80mm -->
+    <div id="receiptModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+                <div>
+                    <h3 class="font-bold text-base text-stone-900">Pratinjau Struk Termal</h3>
+                    <p class="text-xs text-stone-500">Pilih ukuran kertas printer sebelum mencetak.</p>
+                </div>
+                <button type="button" onclick="closeReceiptModal()" class="text-stone-400 hover:text-stone-700 text-xl leading-none">&times;</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-stone-100 p-1.5 rounded-xl text-xs">
+                <button type="button" id="btnPaper58" onclick="setPaperWidth('58')"
+                    class="flex-1 py-1.5 rounded-lg font-semibold bg-amber-800 text-white transition">
+                    Kertas 58mm
+                </button>
+                <button type="button" id="btnPaper80" onclick="setPaperWidth('80')"
+                    class="flex-1 py-1.5 rounded-lg font-semibold text-stone-700 hover:bg-stone-200 transition">
+                    Kertas 80mm
+                </button>
+            </div>
+
+            <div class="bg-stone-100 p-4 rounded-xl flex justify-center max-h-[60vh] overflow-y-auto">
+                <div id="receiptPrintArea" class="paper-58 w-[240px] bg-white text-stone-900 font-mono text-[11px] leading-relaxed p-4 border border-stone-200 shadow-sm">
+                    <div class="text-center border-b border-dashed border-stone-400 pb-2 mb-2">
+                        <div class="font-bold text-sm uppercase">{{ $tenant->name ?? 'KopiPOS' }}</div>
+                        @if($tenant->address)
+                            <div class="text-[10px]">{{ $tenant->address }}</div>
+                        @endif
+                        @if($tenant->phone)
+                            <div class="text-[10px]">Telp: {{ $tenant->phone }}</div>
+                        @endif
+                    </div>
+
+                    <div class="text-[10px] space-y-0.5 border-b border-dashed border-stone-400 pb-2 mb-2">
+                        <div class="flex justify-between"><span>No:</span><span id="rcpOrderNumber" class="font-bold">-</span></div>
+                        <div class="flex justify-between"><span>Waktu:</span><span id="rcpDateTime">-</span></div>
+                        <div class="flex justify-between"><span>Kasir:</span><span id="rcpCashier">{{ auth()->user()->name ?? '-' }}</span></div>
+                        <div class="flex justify-between"><span>Tipe:</span><span id="rcpChannel">-</span></div>
+                    </div>
+
+                    <div id="rcpItemsList" class="space-y-1.5 border-b border-dashed border-stone-400 pb-2 mb-2"></div>
+
+                    <div class="space-y-0.5 text-[10px] border-b border-dashed border-stone-400 pb-2 mb-2">
+                        <div class="flex justify-between"><span>Subtotal</span><span id="rcpSubtotal">Rp 0</span></div>
+                        <div id="rcpDiscountRow" class="hidden flex justify-between"><span>Diskon</span><span id="rcpDiscount">-Rp 0</span></div>
+                        <div class="flex justify-between"><span>Pajak ({{ $tenant->tax_rate ?? 0 }}%)</span><span id="rcpTax">Rp 0</span></div>
+                        <div class="flex justify-between font-bold text-xs pt-1"><span>TOTAL</span><span id="rcpTotal">Rp 0</span></div>
+                    </div>
+
+                    <div class="space-y-0.5 text-[10px] border-b border-dashed border-stone-400 pb-2 mb-2">
+                        <div class="flex justify-between"><span>Bayar (<span id="rcpMethod" class="uppercase">CASH</span>)</span><span id="rcpPaid">Rp 0</span></div>
+                        <div class="flex justify-between font-semibold"><span>Kembali</span><span id="rcpChange">Rp 0</span></div>
+                    </div>
+
+                    <div id="rcpNotesBox" class="hidden text-[10px] italic border-b border-dashed border-stone-400 pb-2 mb-2"></div>
+
+                    <div class="text-center text-[10px] pt-1">
+                        <div>{{ $tenant->receipt_footer ?? 'Terima kasih atas kunjungan Anda!' }}</div>
+                        <div class="mt-0.5 text-[9px] text-stone-500">Powered by KopiPOS</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button type="button" onclick="closeReceiptModal()"
+                    class="flex-1 py-2.5 rounded-xl border border-stone-300 text-stone-700 text-sm font-semibold">
+                    Tutup
+                </button>
+                <button type="button" onclick="window.print()"
+                    class="flex-1 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold">
+                    Cetak Struk
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @php
+        $serializedShiftOrders = $shiftOrders->map(function ($o) {
+            return [
+                'id' => $o->id,
+                'order_number' => $o->order_number,
+                'created_at' => $o->created_at?->format('d/m/Y H:i') ?? now()->format('d/m/Y H:i'),
+                'time_short' => $o->created_at?->format('H:i') ?? now()->format('H:i'),
+                'channel' => $o->channel,
+                'table_number' => $o->table_number,
+                'subtotal' => (float) $o->subtotal,
+                'discount' => (float) $o->discount,
+                'tax' => (float) $o->tax,
+                'total' => (float) $o->total,
+                'payment_method' => $o->payment_method,
+                'paid_amount' => (float) $o->paid_amount,
+                'change_amount' => (float) $o->change_amount,
+                'notes' => $o->notes,
+                'cashier_name' => $o->cashier?->name ?? auth()->user()->name,
+                'items' => $o->items->map(fn ($i) => [
+                    'name_snapshot' => $i->name_snapshot,
+                    'qty' => (int) $i->qty,
+                    'price' => (float) $i->price,
+                    'subtotal' => (float) $i->subtotal,
+                    'note' => $i->note,
+                ])->values(),
+            ];
+        })->keyBy('id');
+    @endphp
+
     <script>
         const TAX_RATE = {{ (float) ($tenant->tax_rate ?? 0) }};
         const SERVICE_RATE = 0;
         let activeCategory = 'all';
         let cart = [];
+        let shiftOrdersMap = @json($serializedShiftOrders);
+        let shiftCashTotal = {{ (float) $shiftCashTotal }};
+        let shiftNonCashTotal = {{ (float) $shiftNonCashTotal }};
 
         function formatRp(num) {
             return 'Rp ' + Math.round(num).toLocaleString('id-ID');
@@ -251,6 +466,7 @@
                 document.getElementById('subtotalText').textContent = 'Rp 0';
                 document.getElementById('taxText').textContent = 'Rp 0';
                 document.getElementById('totalText').textContent = 'Rp 0';
+                document.getElementById('paidAmount').value = '';
                 return;
             }
 
@@ -279,6 +495,107 @@
             document.getElementById('taxText').textContent = formatRp(taxAndService);
             document.getElementById('totalText').textContent = formatRp(total);
             document.getElementById('paidAmount').value = total;
+        }
+
+        function setPaperWidth(size) {
+            const area = document.getElementById('receiptPrintArea');
+            const btn58 = document.getElementById('btnPaper58');
+            const btn80 = document.getElementById('btnPaper80');
+
+            if (size === '80') {
+                area.classList.remove('paper-58', 'w-[240px]');
+                area.classList.add('paper-80', 'w-[320px]');
+                btn80.className = 'flex-1 py-1.5 rounded-lg font-semibold bg-amber-800 text-white transition';
+                btn58.className = 'flex-1 py-1.5 rounded-lg font-semibold text-stone-700 hover:bg-stone-200 transition';
+            } else {
+                area.classList.remove('paper-80', 'w-[320px]');
+                area.classList.add('paper-58', 'w-[240px]');
+                btn58.className = 'flex-1 py-1.5 rounded-lg font-semibold bg-amber-800 text-white transition';
+                btn80.className = 'flex-1 py-1.5 rounded-lg font-semibold text-stone-700 hover:bg-stone-200 transition';
+            }
+        }
+
+        function openReceiptModal(order) {
+            document.getElementById('rcpOrderNumber').textContent = order.order_number;
+            document.getElementById('rcpDateTime').textContent = order.created_at;
+            document.getElementById('rcpCashier').textContent = order.cashier_name || '{{ auth()->user()->name ?? '-' }}';
+            document.getElementById('rcpChannel').textContent = (order.channel || 'dine_in').toUpperCase() + (order.table_number ? ' / Meja ' + order.table_number : '');
+
+            const itemsHtml = (order.items || []).map(item => {
+                return '<div>' +
+                    '<div class="font-semibold">' + item.name_snapshot + '</div>' +
+                    '<div class="flex justify-between text-[10px]">' +
+                        '<span>' + item.qty + ' x ' + formatRp(item.price) + '</span>' +
+                        '<span>' + formatRp(item.subtotal) + '</span>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+            document.getElementById('rcpItemsList').innerHTML = itemsHtml;
+
+            document.getElementById('rcpSubtotal').textContent = formatRp(order.subtotal);
+            if (parseFloat(order.discount || 0) > 0) {
+                document.getElementById('rcpDiscountRow').classList.remove('hidden');
+                document.getElementById('rcpDiscount').textContent = '-' + formatRp(order.discount);
+            } else {
+                document.getElementById('rcpDiscountRow').classList.add('hidden');
+            }
+            document.getElementById('rcpTax').textContent = formatRp(order.tax);
+            document.getElementById('rcpTotal').textContent = formatRp(order.total);
+            document.getElementById('rcpMethod').textContent = order.payment_method || 'CASH';
+            document.getElementById('rcpPaid').textContent = formatRp(order.paid_amount);
+            document.getElementById('rcpChange').textContent = formatRp(order.change_amount);
+
+            const notesBox = document.getElementById('rcpNotesBox');
+            if (order.notes) {
+                notesBox.textContent = order.notes;
+                notesBox.classList.remove('hidden');
+            } else {
+                notesBox.classList.add('hidden');
+            }
+
+            document.getElementById('receiptModal').classList.remove('hidden');
+        }
+
+        function openReceiptById(orderId) {
+            const order = shiftOrdersMap[orderId];
+            if (order) openReceiptModal(order);
+        }
+
+        function closeReceiptModal() {
+            document.getElementById('receiptModal').classList.add('hidden');
+        }
+
+        function appendOrderToHistory(normalized) {
+            shiftOrdersMap[normalized.id] = normalized;
+            const emptyRow = document.getElementById('emptyShiftOrdersRow');
+            if (emptyRow) emptyRow.remove();
+
+            const tbody = document.getElementById('shiftOrdersBody');
+            const itemSummary = normalized.items.map(i => i.qty + 'x ' + i.name_snapshot).join(', ');
+            const tableTag = normalized.table_number ? '<span class="text-stone-600 ml-1">Meja ' + normalized.table_number + '</span>' : '';
+
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-stone-50 bg-emerald-50/40';
+            tr.innerHTML = '<td class="py-3 pr-3 font-semibold text-stone-900">' + normalized.order_number + '</td>' +
+                '<td class="py-3 px-3 text-xs text-stone-600">' + normalized.time_short + '</td>' +
+                '<td class="py-3 px-3 text-xs"><span class="px-2 py-0.5 rounded bg-stone-100 text-stone-700 font-medium uppercase">' + normalized.channel + '</span>' + tableTag + '</td>' +
+                '<td class="py-3 px-3 text-xs text-stone-700">' + itemSummary + '</td>' +
+                '<td class="py-3 px-3 text-xs uppercase font-semibold text-stone-700">' + normalized.payment_method + '</td>' +
+                '<td class="py-3 px-3 text-right font-bold text-stone-900">' + formatRp(normalized.total) + '</td>' +
+                '<td class="py-3 pl-3 text-right"><button type="button" onclick="openReceiptById(' + normalized.id + ')" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold">Cetak Struk</button></td>';
+            tbody.prepend(tr);
+
+            const count = Object.keys(shiftOrdersMap).length;
+            document.getElementById('shiftOrderCountBadge').textContent = count;
+            document.getElementById('shiftHistoryTotalCount').textContent = count;
+
+            if (normalized.payment_method === 'cash') {
+                shiftCashTotal += normalized.total;
+                document.getElementById('shiftCashSummary').textContent = formatRp(shiftCashTotal);
+            } else {
+                shiftNonCashTotal += normalized.total;
+                document.getElementById('shiftNonCashSummary').textContent = formatRp(shiftNonCashTotal);
+            }
         }
 
         async function submitOrder() {
@@ -312,8 +629,39 @@
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || 'Gagal memproses transaksi.');
-                alert('Sukses! Order ' + data.order.order_number + ' | Kembalian: ' + formatRp(data.order.change_amount));
+
+                const now = new Date();
+                const pad = n => String(n).padStart(2, '0');
+                const normalized = {
+                    id: data.order.id,
+                    order_number: data.order.order_number,
+                    created_at: pad(now.getDate()) + '/' + pad(now.getMonth() + 1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
+                    time_short: pad(now.getHours()) + ':' + pad(now.getMinutes()),
+                    channel: data.order.channel,
+                    table_number: data.order.table_number,
+                    subtotal: parseFloat(data.order.subtotal),
+                    discount: parseFloat(data.order.discount || 0),
+                    tax: parseFloat(data.order.tax || 0),
+                    total: parseFloat(data.order.total),
+                    payment_method: data.order.payment_method,
+                    paid_amount: parseFloat(data.order.paid_amount),
+                    change_amount: parseFloat(data.order.change_amount),
+                    notes: data.order.notes,
+                    cashier_name: data.order.cashier ? data.order.cashier.name : '{{ auth()->user()->name ?? '-' }}',
+                    items: (data.order.items || []).map(i => ({
+                        name_snapshot: i.name_snapshot,
+                        qty: parseInt(i.qty, 10),
+                        price: parseFloat(i.price),
+                        subtotal: parseFloat(i.subtotal),
+                        note: i.note
+                    }))
+                };
+
+                appendOrderToHistory(normalized);
                 clearCart();
+                document.getElementById('customerName').value = '';
+                document.getElementById('promoCode').value = '';
+                openReceiptModal(normalized);
             } catch (e) {
                 alert(e.message);
             } finally {

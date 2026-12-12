@@ -51,8 +51,15 @@ class PosController extends Controller
 
         $tables = Table::query()->where('is_active', true)->orderBy('number')->get();
         $members = Member::query()->orderBy('name')->get();
+        $shiftOrders = $activeShift
+            ? Order::query()
+                ->with(['items', 'cashier', 'table'])
+                ->where('shift_id', $activeShift->id)
+                ->latest('created_at')
+                ->get()
+            : collect();
 
-        return view('pos.index', compact('tenant', 'activeShift', 'categories', 'products', 'tables', 'members'));
+        return view('pos.index', compact('tenant', 'activeShift', 'categories', 'products', 'tables', 'members', 'shiftOrders'));
     }
 
     public function openShift(Request $request): RedirectResponse|JsonResponse
@@ -298,7 +305,7 @@ class PosController extends Controller
                 }
             }
 
-            return $order->load('items');
+            return $order->load(['items', 'cashier', 'table']);
         });
 
         return response()->json([
