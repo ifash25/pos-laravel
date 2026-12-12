@@ -61,8 +61,8 @@
             </div>
         @endif
 
-        <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <a href="{{ route('landing') }}#paket" class="flex-1 py-3 px-4 rounded-2xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-sm text-center transition">
+        <div class="flex flex-col sm:flex-row gap-2.5 pt-1 relative z-10">
+            <a href="{{ route('landing', ['from' => 'expired']) }}#paket" class="flex-1 py-3 px-4 rounded-2xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-sm text-center transition cursor-pointer select-none">
                 Lihat Paket &amp; Perpanjang
             </a>
             @if(auth()->check() && Route::has('logout'))

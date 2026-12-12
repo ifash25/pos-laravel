@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Paket Langganan SaaS (BASIC & ADVANCE)
+        // 1. Paket Langganan SaaS (BASIC, PRO & ADVANCE)
         $basicPlan = SubscriptionPlan::updateOrCreate(
             ['code' => 'BASIC'],
             [
@@ -35,6 +35,21 @@ class DatabaseSeeder extends Seeder
                 'max_users' => 5,
                 'max_products' => 100,
                 'features' => ['pos', 'inventory', 'hpp', 'reports'],
+                'is_active' => true,
+            ]
+        );
+
+        $proPlan = SubscriptionPlan::updateOrCreate(
+            ['code' => 'PRO'],
+            [
+                'name' => 'Paket Pro',
+                'price' => 279000,
+                'duration_days' => 30,
+                'max_outlets' => 2,
+                'max_devices' => 5,
+                'max_users' => 12,
+                'max_products' => 250,
+                'features' => ['pos', 'inventory', 'hpp', 'reports', 'multi_channel'],
                 'is_active' => true,
             ]
         );

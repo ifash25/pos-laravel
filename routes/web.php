@@ -11,7 +11,7 @@ use App\Support\TenantContext;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    if (auth()->check()) {
+    if (auth()->check() && request('from') !== 'expired') {
         return match (auth()->user()->role) {
             'superadmin' => redirect()->route('superadmin.dashboard'),
             'barista' => redirect()->route('kds.index'),
